@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>SPACE FIX - 首頁</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bitcount+Grid+Double+Ink:wght@100..900&family=Bungee&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            font-family: 'Zen Maru Gothic', sans-serif;
+            -webkit-font-smoothing: none;
+            -moz-osx-font-smoothing: none;
+            font-smooth: never;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* 遊戲視窗外框：1024x768 */
+        #menu-container {
+            position: relative;
+            width: 1024px;   
+            height: 768px;   
+            border: 2px solid #007aff; /* 螢光藍 */
+            box-shadow: 0 0 25px rgba(0, 242, 255, 0.6); /* 青色發光 */
+            background: #000000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* 地球背景圖片與調暗設定 */
+        #menu-container::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('image/earth.png');
+            background-size: cover;
+            background-position: center;
+            opacity: 0.35; 
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 背景星空與發光粒子特效畫布 */
+        #bgCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            mix-blend-mode: screen;
+        }
+
+        /* 前景內容層 */
+        .content-layer {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            justify-content: space-around;
+            padding: 60px 0; 
+        }
+
+        /* 遊戲標題圖片 */
+        .game-title-img {
+            max-width: 650px; 
+            max-height: 200px; 
+            object-fit: contain;
+            filter: drop-shadow(0 0 10px #00f2ff) drop-shadow(0 0 20px #007aff);
+            animation: imgGlow 2.5s infinite ease-in-out;
+        }
+
+        @keyframes imgGlow {
+            0%, 100% { filter: drop-shadow(0 0 8px #00f2ff) drop-shadow(0 0 15px #007aff); opacity: 0.9; }
+            50% { filter: drop-shadow(0 0 18px #00f2ff) drop-shadow(0 0 35px #007aff); opacity: 1; }
+        }
+
+        /* 按鈕選單群組 */
+        .menu-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 24px; 
+            width: 320px; 
+        }
+
+        /* 太空像素風格按鈕 */
+        .btn {
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #007aff;
+            color: #ffffff;
+            font-family: 'Bungee', 'Zen Maru Gothic', sans-serif;
+            font-size: 22px; 
+            padding: 14px; 
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 5px rgba(0, 122, 255, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .btn:hover {
+            color: #00f2ff;
+            border-color: #00f2ff;
+            box-shadow: 0 0 15px rgba(0, 242, 255, 0.8);
+            text-shadow: 0 0 5px #00f2ff;
+            transform: scale(1.05);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        /* 彈出式視窗樣式 */
+        .modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 550px; 
+            background: rgba(0, 3, 15, 0.95);
+            border: 2px solid #00f2ff;
+            box-shadow: 0 0 25px rgba(0, 242, 255, 0.5);
+            z-index: 100;
+            padding: 30px;
+            color: #ffffff;
+        }
+
+        .modal-title {
+            font-family: 'Bitcount Grid Double Ink', 'Bungee', sans-serif;
+            font-size: 28px;
+            color: #00f2ff;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 0 8px #007aff;
+            border-bottom: 1px dashed #007aff;
+            padding-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        .modal-body {
+            font-family: 'Zen Maru Gothic', sans-serif;
+            font-weight: 700;
+            font-size: 16px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+            text-align: left;
+            letter-spacing: 0.5px;
+        }
+
+        .close-btn {
+            display: block;
+            margin: 0 auto;
+            background: transparent;
+            border: 1px solid #ff3b30;
+            color: #ff3b30;
+            font-family: 'Bungee', sans-serif;
+            font-size: 14px;
+            padding: 8px 24px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .close-btn:hover {
+            background: #ff3b30;
+            color: #fff;
+            box-shadow: 0 0 10px #ff3b30;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        
+        input[type="range"] {
+            appearance: none;
+            background: #007aff;
+            height: 6px;
+            outline: none;
+            box-shadow: 0 0 5px #007aff;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #00f2ff;
+            cursor: pointer;
+            box-shadow: 0 0 8px #00f2ff;
+        }
+
+        /* 新增：難度選擇視窗專用按鈕樣式 */
+        .difficulty-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .btn-difficulty {
+            width: 100%;
+            padding: 12px;
+            font-size: 20px;
+        }
+        .btn-easy {
+            border-color: #4cd964; /* 綠色代表簡單 */
+            box-shadow: 0 0 5px rgba(76, 217, 100, 0.4);
+        }
+        .btn-easy:hover {
+            color: #4cd964;
+            border-color: #4cd964;
+            box-shadow: 0 0 15px rgba(76, 217, 100, 0.8);
+            text-shadow: 0 0 5px #4cd964;
+        }
+        .btn-hard {
+            border-color: #ff3b30; /* 紅色代表困難 */
+            box-shadow: 0 0 5px rgba(255, 59, 48, 0.4);
+        }
+        .btn-hard:hover {
+            color: #ff3b30;
+            border-color: #ff3b30;
+            box-shadow: 0 0 15px rgba(255, 59, 48, 0.8);
+            text-shadow: 0 0 5px #ff3b30;
+        }
+
+        /* 底部裝飾文字 */
+        .footer-text {
+            font-family: 'Bitcount Grid Double Ink', monospace;
+            font-size: 14px;
+            color: #4a5a80;
+            letter-spacing: 1px;
+        }
+
+        #yt-player-container {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="yt-player-container">
+        <iframe id="yt-iframe" 
+                src="https://www.youtube.com/embed/Sf4oFaelTr4?enablejsapi=1&autoplay=1&loop=1&playlist=Sf4oFaelTr4&controls=0&start=0&end=171" 
+                allow="autoplay">
+        </iframe>
+    </div>
+
+    <div id="menu-container">
+        <canvas id="bgCanvas"></canvas>
+
+        <div class="content-layer">
+            <img src="image/spacefix.png" alt="SPACE FIX" class="game-title-img">
+
+            <div class="menu-buttons">
+                <button class="btn" onclick="playBtnSound(); startGame();">Start Game</button>
+                <button class="btn" onclick="playBtnSound(); openModal('settings-modal');">Setting</button>
+                <button class="btn" onclick="playBtnSound(); openModal('concept-modal');">Development Intent</button>
+            </div>
+
+            <div class="footer-text">SYSTEM REPAIR PROTOCOL v1.0 // PRESS ANY BUTTON</div>
+        </div>
+
+        <div class="modal" id="difficulty-modal">
+            <div class="modal-title">SELECT DIFFICULTY</div>
+            <div class="modal-body">
+                <div class="difficulty-buttons">
+                    <button class="btn btn-difficulty btn-easy" onclick="playBtnSound(); selectDifficulty('easy');">EASY MODE</button>
+                    <button class="btn btn-difficulty btn-hard" onclick="playBtnSound(); selectDifficulty('hard');">HARD MODE</button>
+                </div>
+            </div>
+            <button class="close-btn" onclick="playBtnSound(); closeModal('difficulty-modal');">BACK</button>
+        </div>
+
+        <div class="modal" id="settings-modal">
+            <div class="modal-title">SYSTEM SETTINGS & CONTROLS</div>
+            <div class="modal-body">
+                <div class="setting-item">
+                    <label>背景音樂 (BGM Volume)</label>
+                    <input type="range" id="bgmSlider" min="0" max="100" value="70" oninput="updateBGMVolume(this.value)">
+                </div>
+                <div class="setting-item">
+                    <label>特效音量 (SFX Volume)</label>
+                    <input type="range" id="sfxSlider" min="0" max="100" value="80" oninput="updateSFXVolume(this.value)">
+                </div>
+        
+                <hr style="border: 0; border-top: 1px dashed rgba(0, 242, 255, 0.3); margin: 15px 0;">
+        
+                <div class="setting-item" style="flex-direction: column; align-items: flex-start; gap: 10px;">
+                    <label style="color: #00f2ff; font-weight: bold; font-size: 1.1em; letter-spacing: 1px;">操作說明 (CONTROLS)</label>
+                    
+                    <div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.9em; color: #e0e0e0;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <kbd style="background: rgba(0, 242, 255, 0.1); border: 1px solid #00f2ff; color: #00f2ff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 0 5px rgba(0, 242, 255, 0.5); font-family: monospace;">W</kbd>
+                            <span>跳躍 (Jump)</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <kbd style="background: rgba(252, 0, 0, 0.1); border: 1px solid #00f2ff; color: #00f2ff; padding: 2px 8px; border-radius: 4px; box-shadow: 0 0 5px rgba(0, 242, 255, 0.5); font-family: monospace;">S</kbd>
+                            <span>無功能</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <kbd style="background: rgba(0, 242, 255, 0.1); border: 1px solid #00f2ff; color: #00f2ff; padding: 2px 6px; border-radius: 4px; box-shadow: 0 0 5px rgba(0, 242, 255, 0.5); font-family: monospace;">A</kbd>
+                            <span>向左移動 (Move Left)</span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <kbd style="background: rgba(0, 242, 255, 0.1); border: 1px solid #00f2ff; color: #00f2ff; padding: 2px 6px; border-radius: 4px; box-shadow: 0 0 5px rgba(0, 242, 255, 0.5); font-family: monospace;">D</kbd>
+                            <span>向右移動 (Move Right)</span>
+                        </div>
+                    </div>
+        
+                    <div style="width: 100%; margin-top: 5px; background: rgba(255, 255, 255, 0.05); padding: 8px; border-radius: 6px; border-left: 3px solid #00f2ff; font-size: 0.85em; color: #aaa; line-height: 1.5;">
+                        <div>• 連按 <span style="color: #00f2ff;">W</span>：觸發<strong style="color: #fff;">二段跳躍</strong></div>
+                        <div>• 連按 <span style="color: #00f2ff;">A</span> / <span style="color: #00f2ff;">D</span>：觸發<strong style="color: #fff;">左右瞬間衝刺</strong></div>
+                    </div>
+                </div>
+            </div>
+            <button class="close-btn" onclick="playBtnSound(); closeModal('settings-modal');">CLOSE</button>
+        </div>
+
+        <div class="modal" id="concept-modal">
+            <div class="modal-title">DEVELOPMENT INTENT</div>
+            <div class="modal-body">
+                <p>身處於幽暗深邃的宇宙中，孤獨的太空人必須面對失控的無重力慣性。我們希望透過具備發光美學的像素風格，完美展現太空特特有的寂靜孤獨與速度張力。</p>
+                <br>
+                <p>《SPACE FIX》不只是一款考驗精準跳躍與衝刺的跑酷遊戲，幕後更關於在混亂的科技殘骸與碎裂的系統中，重新收集、拼湊、並找回秩序的太空冒險。</p>
+            </div>
+            <button class="close-btn" onclick="playBtnSound(); closeModal('concept-modal');">CONFIRM</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 背景 Canvas 動態星空 ---
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = 1024;
+        canvas.height = 768;
+
+        const stars = [];
+        for (let i = 0; i < 90; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 2 + 0.5,
+                alpha: Math.random(),
+                speed: Math.random() * 0.02 + 0.005
+            });
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height); 
+
+            stars.forEach(star => {
+                star.alpha += star.speed;
+                if (star.alpha > 1 || star.alpha < 0) {
+                    star.speed = -star.speed;
+                }
+                ctx.fillStyle = `rgba(0, 242, 255, ${Math.abs(star.alpha)})`;
+                ctx.fillRect(star.x, star.y, star.size, star.size);
+            });
+
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        // --- 2. YouTube 播放控制 (BGM) ---
+        let iframeElement = document.getElementById('yt-iframe');
+        
+        document.addEventListener('click', () => {
+            iframeElement.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+            const initialVolume = document.getElementById('bgmSlider').value;
+            updateBGMVolume(initialVolume);
+        }, { once: true });
+
+        function updateBGMVolume(volume) {
+            const volumeCommand = {
+                event: "command",
+                func: "setVolume",
+                args: [volume]
+            };
+            iframeElement.contentWindow.postMessage(JSON.stringify(volumeCommand), '*');
+        }
+
+        // --- 3. 按鈕音效控制 (SFX) ---
+        const btnSound = new Audio('music/button/button.wav');
+        btnSound.volume = document.getElementById('sfxSlider').value / 100;
+
+        function playBtnSound() {
+            btnSound.currentTime = 0; 
+            btnSound.play().catch(err => {
+                console.log("音效播放被瀏覽器暫時阻擋，需等待使用者互動。");
+            });
+        }
+
+        // --- 4. UI 互動邏輯 ---
+        function openModal(id) {
+            document.getElementById(id).style.display = 'block';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        // --- 5. 預載遊戲資源 (Preload) ---
+        const preloadImages = [
+            'image/spacefix.png',
+            'image/earth.png',
+            'image/rockplatform.png',
+            'image/walk.png',
+            'image/run.png',
+            'image/jump.png'
+        ];
+        preloadImages.forEach(src => {
+            const img = new Image();
+            img.src = src;
+        });
+
+        const preloadAudio = [
+            'music/Character/walkongravel.mp3',
+            'music/Character/walkonmetal.mp3',
+            'music/Character/dash.mp3',
+            'music/Character/jetpack.wav',
+            'music/gameover.wav'
+        ];
+        preloadAudio.forEach(src => {
+            const link = document.createElement('link');
+            link.rel = 'prefetch';
+            link.href = src;
+            document.head.appendChild(link);
+        });
+
+        // --- 6. 遊戲難度與跳轉邏輯 ---
+        // 修改點：點擊主選單的 Start 轉為開啟難度選單
+        function startGame() {
+            openModal('difficulty-modal');
+        }
+
+        // 新增點：根據玩家點選的難度進行網頁跳轉
+        function selectDifficulty(level) {
+            setTimeout(() => {
+                if (level === 'easy') {
+                    window.location.href = 'game.html'; // Easy 前往 game.html
+                } else if (level === 'hard') {
+                    // 這裡可以導向 Hard 的關卡網頁，若還沒做，可以先導到 game_hard.html 或跳提示
+                    window.location.href = 'game_hard.html'; 
+                }
+            }, 300); // 留 300 毫秒播完按鈕聲音
+        }
+
+        function updateSFXVolume(volume) {
+            btnSound.volume = volume / 100;
+        }
+    </script>
+</body>
+</html>

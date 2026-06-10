@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <title>SPACE FIX - 無限向右挑戰 (HARD MODE)</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            font-family: 'Courier New', 'Zen Maru Gothic', sans-serif;
+        }
+
+        /* 🛠️ 修正：外層包裹範圍鎖定 100% 視窗，並置中遊戲 Canvas */
+        #wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+        }
+
+        /* 🛠️ 修正：遊戲容器完全撐滿 */
+        #game-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 🛠️ 修正核心：強迫畫布等比例縮放且完美的包含在視窗內（絕不變形） */
+        #game-container canvas {
+            display: block;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            object-fit: contain; 
+        }
+
+        #pause-btn {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 2px solid #007aff;
+            color: #00f2ff;
+            padding: 10px 22px;
+            font-size: 18px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            cursor: pointer;
+            z-index: 50;
+            transition: all 0.2s;
+        }
+
+        #pause-btn:hover {
+            box-shadow: 0 0 10px #00f2ff;
+            transform: scale(1.05);
+        }
+
+        .modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 420px;
+            background: rgba(0, 3, 15, 0.95);
+            border: 2px solid #00f2ff;
+            box-shadow: 0 0 25px rgba(0, 242, 255, 0.5);
+            z-index: 100;
+            padding: 25px;
+            color: #fff;
+        }
+
+        .modal-title {
+            font-size: 22px;
+            color: #00f2ff;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 0 8px #007aff;
+            border-bottom: 1px dashed #007aff;
+            padding-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .modal-body {
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        input[type="range"] {
+            appearance: none;
+            background: #007aff;
+            height: 6px;
+            outline: none;
+            box-shadow: 0 0 5px #007aff;
+            width: 60%;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            background: #00f2ff;
+            cursor: pointer;
+            box-shadow: 0 0 8px #00f2ff;
+        }
+
+        .menu-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-ui {
+            background: transparent;
+            border: 1px solid #007aff;
+            color: #fff;
+            padding: 10px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-ui:hover {
+            background: rgba(0, 122, 255, 0.2);
+            border-color: #00f2ff;
+            color: #00f2ff;
+            box-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
+        }
+
+        .btn-exit {
+            border-color: #ff3b30;
+            color: #ff3b30;
+        }
+
+        .btn-exit:hover {
+            background: rgba(255, 59, 48, 0.2);
+            border-color: #ff3b30;
+            color: #fff;
+            box-shadow: 0 0 10px #ff3b30;
+        }
+
+        #yt-player-container {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="yt-player-container">
+        <iframe id="yt-iframe"
+            src="https://www.youtube.com/embed/wcpQ3aarHRU?enablejsapi=1&autoplay=1&loop=1&playlist=wcpQ3aarHRU&controls=0&start=0&end=241"
+            allow="autoplay"></iframe>
+    </div>
+
+    <div id="wrapper">
+        <div id="game-container"></div>
+        <button id="pause-btn" onclick="toggleGamePause()">PAUSE</button>
+        
+        <div class="modal" id="pause-modal">
+            <div class="modal-title">SYSTEM PAUSED</div>
+            <div class="modal-body">
+                <div class="setting-item">
+                    <label>音樂音量 (BGM)</label>
+                    <input type="range" id="bgmSlider" min="0" max="100" value="70"
+                        oninput="updateBGMVolume(this.value)">
+                </div>
+                <div class="setting-item">
+                    <label>特效音量 (SFX)</label>
+                    <input type="range" id="sfxSlider" min="0" max="100" value="80"
+                        oninput="updateSFXVolume(this.value)">
+                </div>
+            </div>
+            <div class="menu-actions">
+                <button class="btn-ui" onclick="toggleGamePause()">RESTART GAME</button>
+                <button class="btn-ui btn-exit" onclick="exitToMenu()">EXIT </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========================================
+        // 遊戲配置
+        // ========================================
+        const config = {
+            type: Phaser.AUTO,
+            // 🛠️ 修正：固定基準寬高（接近 16:9），以此解析度等比例放大
+            width: 1066,
+            height: 600,
+            parent: "game-container",
+            pixelArt: true,
+            scale: {
+                // 🛠️ 修正：改回 FIT 模式進行「等比例等比縮放」，保持原生畫面不變形
+                mode: Phaser.Scale.FIT,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            },
+            physics: {
+                default: "arcade",
+                arcade: {
+                    gravity: { y: 1000 },
+                    debug: false
+                }
+            },
+            scene: { preload, create, update }
+        };
+        const game = new Phaser.Game(config);
+
+        // ========================================
+        // 全局變數
+        // ========================================
+        let player, platforms, bridges, sky, scoreText, cursors, keys, timerText;
+        let edgeTimer = 0, jumpTimer = 0, wasStanding = false, score = 0;
+        let lastLeftTime = 0, lastRightTime = 0;
+        const doubleTapDelay = 250;
+        let isDashing = false, dashEndTime = 0, dashCooldownTime = 0, nextGhostTime = 0, dashDir = 0;
+        let jumpCount = 0;
+        const maxJumps = 2;
+        let isDoubleJumping = false;
+        let lives = 3, maxLives = 3, hpGraphics, gameOverSound, btnSound, hurtSound, gameWinSound;
+        let isGameOver = false, isPaused = false;
+        let timeLeft = 120, countdownEvent; 
+
+        let energies, energyText, energyCount = 0;
+        let energySound;
+        let baseDistanceScore = 0; 
+        let bonusScore = 0;        
+
+        let fallingGlassPlatforms = [];
+        let walkOnGravelSound, walkOnMetalSound, dashSound;
+        let currentPlatformType = null;
+
+        // ========================================
+        // 預加載所有資源
+        // ========================================
+        function preload() {
+            this.load.image("space_bg", "image/catspace.jpeg");
+            this.load.image("background", "image/background.png");
+            this.load.image("background1", "image/background1.png");
+            this.load.image("background2", "image/background2.png");
+            this.load.image("background3", "image/background3.png");
+            this.load.image("backgroundglass", "image/backgroundglass.png");
+            this.load.image("rockbackground", "image/rockbackground.png");
+            this.load.image("rockbackground2", "image/rockbackground2.png");
+            this.load.image("rockbackground3", "image/rockbackground3.png");
+            this.load.image("rockbackground4", "image/rockbackground4.png");
+            this.load.image("rockbackground5", "image/rockbackground5.png");
+            this.load.image("wall1", "image/wall1.png");
+            this.load.image("wall2", "image/wall2.png");
+            this.load.image("lab", "image/lab.png");
+
+            this.load.image("platform", "image/rockplatform.png");
+            this.load.image("metalplatform", "image/metalplatform.png");
+            this.load.image("ironplatform", "image/ironplatform.png");
+            this.load.image("glassplatform", "image/glassplatform.png");
+            this.load.image("flyplatform", "image/flyplatform.png");
+            this.load.image("platform1", "image/platform1.png");
+            this.load.image("platform2", "image/platform2.png");
+            this.load.image("startplatform", "image/startplatform.png");
+            this.load.image("endplatform", "image/endplatform.png");
+            this.load.image("scaffolding", "image/scaffolding.png");
+            this.load.image("bridge", "image/bridge1.png");
+            this.load.image("bridge1", "image/bridge1.png");
+            this.load.image("bridge2", "image/bridge2.png");
+            this.load.image("bridge3", "image/bridge3.png");
+            this.load.image("warningplatform", "image/warningplatform.png");
+            this.load.image("warningplatform2", "image/warningplatform2.png");
+            this.load.image("warningplatform3", "image/warningplatform3.png");
+
+            this.load.image("trap1", "image/trap1.png");
+            this.load.image("trap2", "image/trap3.png");
+            this.load.image("exit", "image/exit.png");
+            this.load.image("flag", "image/flag.png");
+            this.load.image("energy", "image/energy.png");
+
+            this.load.spritesheet("playerWalk", "image/walk.png", { frameWidth: 125, frameHeight: 250 });
+            this.load.spritesheet("playerRun", "image/run.png", { frameWidth: 125, frameHeight: 250 });
+            this.load.spritesheet("playerJump", "image/jump.png", { frameWidth: 125, frameHeight: 250 });
+            this.load.spritesheet("playerClimb", "image/climb.png", { frameWidth: 125, frameHeight: 250 });
+            this.load.spritesheet("playerFly", "image/fly.png", { frameWidth: 125, frameHeight: 250 });
+
+            this.load.audio("gameover", "music/gameOver/gameover.wav");
+            this.load.audio("button", "music/button/button.wav");
+            this.load.audio("walkongravel", "music/Character/walkongravel.mp3");
+            this.load.audio("walkonmetal", "music/Character/walkonmetal.mp3");
+            this.load.audio("dash", "music/Character/dash.mp3");
+            this.load.audio("jetpack", "music/Character/jetpack.wav");
+            this.load.audio("hurt", "music/Character/hurt.mp3");
+            this.load.audio("gamewin", "music/gameWin/win.mp3");
+        }
+
+        // ========================================
+        // 遊戲初始化
+        // ========================================
+        function create() {
+            isGameOver = false;
+            isPaused = false;
+            timeLeft = 120;
+            fallingGlassPlatforms = [];
+
+            energyCount = 0;
+            baseDistanceScore = 0;
+            bonusScore = 0;
+            score = 0;
+            currentPlatformType = null;
+
+            this.physics.world.setBounds(0, 0, 8200, 600);
+
+            // 🛠️ 修正：背景寬高改回跟著 config 的配置走，不再使用視窗寬高爆開
+            sky = this.add.tileSprite(config.width / 2, config.height / 2, config.width, config.height, "lab");
+            sky.setScrollFactor(0);
+
+            gameOverSound = this.sound.add("gameover");
+            btnSound = this.sound.add("button");
+            energySound = this.sound.add("button"); 
+            hurtSound = this.sound.add("hurt", { volume: 1.0 });
+            gameWinSound = this.sound.add("gamewin", { volume: 1.0 });
+
+            walkOnGravelSound = this.sound.add("walkongravel", { loop: true, volume: 1.0 });
+            walkOnMetalSound = this.sound.add("walkonmetal", { loop: true, volume: 1.0 });
+            dashSound = this.sound.add("dash");
+
+            updateSFXVolume(document.getElementById('sfxSlider').value);
+
+            const triggerAudioInitiation = () => {
+                startBGM();
+                updateBGMVolume(document.getElementById('bgmSlider').value);
+                if (this.sound.context && this.sound.context.state === 'suspended') {
+                    this.sound.context.resume();
+                }
+            };
+            document.addEventListener('click', triggerAudioInitiation, { once: true });
+            this.input.keyboard.once('keydown', triggerAudioInitiation);
+
+            platforms = this.physics.add.group({ immovable: true, allowGravity: false });
+            bridges = this.physics.add.group({ immovable: true, allowGravity: false });
+            energies = this.physics.add.group({ immovable: true, allowGravity: false });
+
+            // 起點平台
+            let startPlat = this.physics.add.sprite(-50, 300, "startplatform").setOrigin(0);
+            startPlat.body.setAllowGravity(false);
+            startPlat.body.setImmovable(true);
+            startPlat.setDisplaySize(400, 300); 
+            startPlat.body.setSize(350, 20);    
+            startPlat.body.setOffset(0, 150);   
+
+            // 【第一階段：橋樑與鷹架深淵區】
+            [{ x: 420, y: 480 }, { x: 820, y: 510 }, { x: 1280, y: 460 }]
+                .forEach((b, index) => {
+                    let br = bridges.create(b.x, b.y, "bridge").setOrigin(0);
+                    br.setDisplaySize(330, 110); 
+                    if (index === 1) br.setFlipX(true);
+                    br.body.setSize(660, 18);
+                    br.body.setOffset(0, 10);
+                    br.refreshBody();
+                });
+
+            // 鷹架區域
+            let scaffoldStartX = 1800;
+            for (let s = 0; s < 4; s++) {
+                let sfY = Phaser.Math.Between(240, 460);
+                let sfWidth = Phaser.Math.Between(95, 120);
+                let sfPlat = platforms.create(scaffoldStartX, sfY, "scaffolding").setOrigin(0);
+                sfPlat.setDisplaySize(sfWidth, 610 - sfY);
+                sfPlat.body.setSize(sfWidth / sfPlat.scaleX, 20);
+                sfPlat.body.setOffset(0, 10);
+                sfPlat.refreshBody();
+                sfPlat.setTint(0xff3b30); 
+                scaffoldStartX += sfWidth + Phaser.Math.Between(150, 180);
+            }
+
+            // 【第二階段：經典機關核心區】
+            const OBSTACLE_X = 3200;
+            const COL0 = OBSTACLE_X;
+            const COL1 = OBSTACLE_X + 800;
+            const COL2 = OBSTACLE_X + 1600;
+            const COL3 = OBSTACLE_X + 2400;
+
+            let obsFloor = this.physics.add.staticGroup();
+            for (let col = 0; col < 14; col++) {
+                let wt = obsFloor.create(OBSTACLE_X + col * 200, 540, 'metalplatform');
+                wt.setOrigin(0, 0);
+                wt.setDisplaySize(303, 46);
+                wt.body.setSize(303, 46);
+                wt.body.setOffset(0, 0);
+                wt.refreshBody();
+            }
+
+            [COL0, COL1, COL2, COL3].forEach(cx => {
+                const TILE_W = 50;
+                const TILE_H = 110;
+                const TILE_H_DRAW = 122;
+                const TOP_Y = 16;
+                const BOT_Y = 538;
+                for (let ty = TOP_Y; ty < BOT_Y; ty += TILE_H) {
+                    let drawH = Math.min(TILE_H_DRAW, BOT_Y - ty + (TILE_H_DRAW - TILE_H));
+                    this.add.image(cx + 29, ty, 'scaffolding')
+                        .setOrigin(0.5, 0)
+                        .setDisplaySize(TILE_W, drawH);
+                }
+            });
+
+            [[COL0, COL1], [COL1, COL2], [COL2, COL3]].forEach(([a, b]) => {
+                this.add.image(a + 29, 35, 'metalplatform')
+                    .setOrigin(0, 0.5)
+                    .setDisplaySize(b - a, 30);
+            });
+
+            let obsPlatGroup = this.physics.add.staticGroup();
+
+            let platL = obsPlatGroup.create(COL0 + 160, 420, 'ironplatform');
+            platL.setOrigin(0, 0); platL.setDisplaySize(150, 22); platL.refreshBody();
+
+            let platW = obsPlatGroup.create(COL0 + 550, 220, 'warningplatform3');
+            platW.setOrigin(0, 0); platW.setDisplaySize(150, 22); platW.refreshBody();
+
+            let platR = obsPlatGroup.create(COL2 + 80, 388, 'bridge2');
+            platR.setOrigin(0, 0); platR.setDisplaySize(280, 50);
+            platR.body.setSize(280, 14); platR.body.setOffset(0, 8); platR.refreshBody();
+
+            let platR2 = obsPlatGroup.create(COL2 + 550, 432, 'ironplatform');
+            platR2.setOrigin(0, 0); platR2.setDisplaySize(130, 22); platR2.refreshBody();
+
+            // 升降石頭平台
+            let fastStone1 = platforms.create(COL1 + 175, 450, "platform").setOrigin(0);
+            fastStone1.setDisplaySize(90, 22);
+            fastStone1.isMoving = true;
+            fastStone1.moveDir = 1;
+            fastStone1.moveSpeed = 1.8; 
+            fastStone1.minY = 400;
+            fastStone1.maxY = 500;
+            fastStone1.refreshBody();
+
+            let fastStone2 = platforms.create(COL1 + 375, 450, "platform").setOrigin(0);
+            fastStone2.setDisplaySize(90, 22);
+            fastStone2.isMoving = true;
+            fastStone2.moveDir = -1; 
+            fastStone2.moveSpeed = 1.8; 
+            fastStone2.minY = 400;
+            fastStone2.maxY = 500;
+            fastStone2.refreshBody();
+
+            let obsLasers = this.add.group();
+            this.electricPillars = [];
+            
+            const PILLARS_X = [COL0 + 360, COL1 + 120, COL1 + 320, COL1 + 520, COL2 + 300];
+            const PILLAR_TOP = 40;
+            const PILLAR_BOT = 540;
+            const PILLAR_MID = 302;
+            const PILLAR_H = 438;
+
+            PILLARS_X.forEach((cx, idx) => {
+                this.add.image(cx, PILLAR_BOT, 'scaffolding')
+                    .setOrigin(0.5, 1).setDisplaySize(48, 40).setTint(0xff3300);
+                this.add.image(cx, PILLAR_TOP, 'scaffolding')
+                    .setOrigin(0.5, 0).setDisplaySize(48, 40).setTint(0xff3300);
+                let outerGlow = this.add.rectangle(cx, PILLAR_MID, 52, PILLAR_H, 0xff0033).setAlpha(0.15);
+                let midGlow = this.add.rectangle(cx, PILLAR_MID, 30, PILLAR_H, 0xff5500).setAlpha(0.32);
+                let beam = this.add.rectangle(cx, PILLAR_MID, 18, PILLAR_H, 0xff0000).setAlpha(0.88); 
+                this.physics.add.existing(beam, true);
+                beam.body.setSize(18, PILLAR_H);
+                obsLasers.add(beam);
+                this.electricPillars.push({
+                    beam, midGlow, outerGlow,
+                    phaseOffset: idx * 0.8, 
+                    isFlashing: false,
+                });
+                beam._pillarRef = this.electricPillars[this.electricPillars.length - 1];
+            });
+
+            let floorSpikes = this.physics.add.staticGroup();
+            const SPIKE_W = 56;
+            for (let i = 0; i < 35; i++) {
+                let sp = floorSpikes.create(COL1 - 50 + i * SPIKE_W + SPIKE_W / 2, 550, 'trap1');
+                sp.setOrigin(0.5, 1);
+                sp.setDisplaySize(SPIKE_W, 44);
+                sp.setDepth(10);
+                sp.body.setSize(SPIKE_W - 8, 32);
+                sp.body.setOffset(4, 0);
+                sp.refreshBody();
+            }
+            this.floorSpikes = floorSpikes;
+
+            this.add.image(COL0 + 42, platL.y + 22, 'exit').setOrigin(0, 1).setDisplaySize(118, 52);
+            this.add.image(COL2 + 500, 295, 'exit').setOrigin(0, 1).setDisplaySize(135, 58);
+
+            this.obsSpinners = this.add.group();
+            this.obsLasers = obsLasers;
+
+            // 【第三階段：隨機浮空平台區】
+            let nextX = COL3 + 200; 
+            for (let i = 0; i < 25; i++) {
+                if (nextX >= 7700) break;
+                let py = Phaser.Math.Between(220, 500); 
+                let pWidth = Phaser.Math.Between(75, 110); 
+                let typeRand = Phaser.Math.Between(0, 10);
+
+                let platformType = "platform";
+                let platformConfig = { isBounce: false, isGlass: false, isMoving: false };
+
+                if (typeRand > 6) { 
+                    platformType = "platform1";
+                    platformConfig.isBounce = true;
+                } else if (typeRand > 3) { 
+                    platformType = "warningplatform3";
+                    platformConfig.isGlass = true;
+                    platformConfig.fallSpeed = 750; 
+                    platformConfig.originalY = py;
+                } else {
+                    platformType = "platform";
+                    platformConfig.isMoving = true;
+                }
+
+                let p = platforms.create(nextX, py, platformType).setOrigin(0);
+                p.setDisplaySize(pWidth, 22);
+                Object.assign(p, platformConfig);
+
+                if (platformConfig.isMoving) {
+                    p.moveDir = 1;
+                    p.minY = py - 110; 
+                    p.maxY = py + 110;
+                }
+
+                p.refreshBody();
+                nextX += Phaser.Math.Between(215, 265); 
+            }
+
+            // 能量罐
+            let fixedEnergyLocs = [
+                { x: 520, y: 430 }, { x: 1350, y: 400 }, { x: COL0 + 200, y: 350 }, { x: COL0 + 580, y: 150 },
+                { x: COL1 + 120, y: 200 }, { x: COL1 + 220, y: 190 }, { x: COL1 + 320, y: 200 }, { x: COL1 + 420, y: 190 }, 
+                { x: COL2 + 200, y: 300 }, { x: COL3 + 100, y: 240 }, { x: COL3 + 500, y: 180 }, { x: COL3 + 900, y: 320 },
+                { x: COL3 + 1300, y: 200 }
+            ];
+
+            fixedEnergyLocs.forEach(loc => {
+                let en = energies.create(loc.x, loc.y, "energy");
+                en.setDisplaySize(48, 60);
+                this.tweens.add({
+                    targets: en, y: loc.y - 12, duration: 1000 + Math.random() * 200,
+                    yoyo: true, repeat: -1, ease: "Sine.easeInOut"
+                });
+            });
+
+            // 終點平台
+            nextX = 7800;
+            let endPlat = this.physics.add.sprite(nextX, 300, "endplatform").setOrigin(0); 
+            endPlat.body.setAllowGravity(false);
+            endPlat.body.setImmovable(true);
+            endPlat.setDisplaySize(400, 300); 
+            endPlat.body.setSize(350, 20);    
+            endPlat.body.setOffset(0, 184);   
+            endPlat.setDepth(1);
+            endPlat.isEnd = true;
+
+            this.add.image(nextX + 150, 380, "flag").setDisplaySize(150, 300).setDepth(2);
+
+            this.flagHitbox = this.physics.add.staticImage(nextX + 150, 380, "flag");
+            this.flagHitbox.setDisplaySize(150, 300);
+            this.flagHitbox.setAlpha(0); 
+            this.flagHitbox.body.setSize(40, 300); 
+            this.flagHitbox.body.setOffset(55, 0);  
+            this.flagHitbox.refreshBody(); 
+
+            this.isVictory = false;
+
+            // 玩家角色設定
+            player = this.physics.add.sprite(100, 150, "playerWalk", 0);
+            player.setScale(0.20);
+            player.setCollideWorldBounds(true);
+            player.body.setAllowRotation(false);
+            player.setDragX(1200);
+            player.setMaxVelocity(900, 1000);
+            player.setBounce(0.05);
+            player.body.setSize(35, 218);
+            player.body.setOffset(45, 18);
+            player.setDepth(2);
+
+            this.physics.add.collider(player, bridges, () => { currentPlatformType = 'metal'; });
+            this.physics.add.collider(player, obsFloor, () => { currentPlatformType = 'metal'; });
+            this.physics.add.collider(player, obsPlatGroup, () => { currentPlatformType = 'metal'; });
+            this.physics.add.collider(player, platforms, (pl, plat) => {
+                platformEffect(pl, plat);
+                if (plat.texture.key === 'platform') {
+                    currentPlatformType = 'gravel';
+                } else {
+                    currentPlatformType = 'metal';
+                }
+            }, null, this);
+
+            this.physics.add.collider(player, startPlat, (pl, plat) => { platformEffect(pl, plat); currentPlatformType = 'metal'; }, null, this);
+            this.physics.add.collider(player, endPlat, (pl, plat) => { platformEffect(pl, plat); currentPlatformType = 'metal'; }, null, this);
+
+            this.physics.add.overlap(player, this.obsLasers, function (pl, laser) {
+                let pillar = laser._pillarRef;
+                if (!pl.isHurt && pillar && pillar.isFlashing) {
+                    pl.isHurt = true;
+                    pl.setTint(0xff0033);
+                    lives = Math.max(0, lives - 1);
+                    drawUI();
+                    if (lives > 0 && hurtSound) hurtSound.play();
+                    if (lives <= 0) triggerGameOver(this);
+                    setTimeout(() => {
+                        if (pl && pl.active) { pl.isHurt = false; pl.clearTint(); }
+                    }, 900);
+                }
+            }, null, this);
+
+            this.physics.add.overlap(player, this.floorSpikes, function (pl, spike) {
+                if (!pl.isHurt) {
+                    pl.isHurt = true;
+                    pl.setTint(0xff2200);
+                    lives = Math.max(0, lives - 1);
+                    drawUI();
+                    if (lives > 0 && hurtSound) hurtSound.play();
+                    if (lives <= 0) { triggerGameOver(this); return; }
+                    pl.setVelocityY(-350);
+                    if (pl.x < spike.x) { pl.setVelocityX(-150); } else { pl.setVelocityX(150); }
+                    this.time.delayedCall(900, function () {
+                        if (pl && pl.active) { pl.isHurt = false; pl.clearTint(); }
+                    }, [], this);
+                }
+            }, null, this);
+
+            this.physics.add.overlap(player, platforms, function (pl, plat) {
+                if (plat.isGlass && !plat.isFalling) {
+                    if (player.body.touching.down && plat.body.touching.up) {
+                        plat.isFalling = true;
+                        plat.fallTimer = 0;
+                        plat.body.setEnable(false);
+                        fallingGlassPlatforms.push(plat);
+                    }
+                }
+            }, null, this);
+
+            this.physics.add.overlap(player, energies, function (pl, en) {
+                if (en.body) en.body.enable = false;
+                if (energySound) energySound.play();
+                energyCount++;
+                energyText.setText("ENERGY: " + energyCount);
+                bonusScore += 100;
+                updateScoreDisplay();
+                timeLeft = Math.min(120, timeLeft + 3);
+                timerText.setText("TIME LEFT: " + timeLeft + "s");
+                this.tweens.add({
+                    targets: en, y: en.y - 30, alpha: 0, duration: 200,
+                    onComplete: () => en.destroy()
+                });
+            }, null, this);
+
+            this.physics.add.overlap(player, this.flagHitbox, function (pl, fl) {
+                if (!this.isVictory) {
+                    this.isVictory = true;
+                    isGameOver = true;
+                    if (this.countdownEvent) this.countdownEvent.destroy();
+                    if (gameWinSound) gameWinSound.play();
+
+                    let iframe = document.getElementById('yt-iframe');
+                    if (iframe && iframe.contentWindow) {
+                        iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo' }), '*');
+                    }
+
+                    if (walkOnGravelSound) walkOnGravelSound.stop();
+                    if (walkOnMetalSound) walkOnMetalSound.stop();
+
+                    this.physics.pause();
+                    pl.anims.stop();
+
+                    let timeBonus = timeLeft * 100;
+                    let finalTotalScore = score + timeBonus;
+                    let rank = "C"; let rankColor = "#ff3b30";
+
+                    if (finalTotalScore >= 16000) { rank = "S"; rankColor = "#00f2ff"; }
+                    else if (finalTotalScore >= 11000) { rank = "A"; rankColor = "#00ff88"; }
+                    else if (finalTotalScore >= 6000) { rank = "B"; rankColor = "#ffca28"; }
+
+                    // 🛠️ 修正：勝利畫面黑屏背景尺寸，依據原生解析度比例置中
+                    this.add.rectangle(config.width/2, config.height/2, config.width, config.height, 0x000000, 0.85).setScrollFactor(0).setDepth(10);
+                    this.add.text(config.width/2, config.height/2 - 140, "HARD MODE CLEARED", {
+                        fontSize: "40px", fontFamily: "Courier New", fontWeight: "bold", color: "#ff3b30", letterSpacing: 4
+                    }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+
+                    this.add.text(config.width/2, config.height/2 - 20, rank, {
+                        fontSize: "120px", fontFamily: "Courier New", fontWeight: "bold", color: rankColor,
+                        shadow: { stroke: true, fill: true, color: '#000000', blur: 20, x: 0, y: 0 }
+                    }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+
+                    this.add.text(config.width/2, config.height/2 + 90, `FINAL SCORE: ${finalTotalScore} PTS`, {
+                        fontSize: "24px", fontFamily: "Courier New", color: "#ffffff"
+                    }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+
+                    this.add.text(config.width/2, config.height/2 + 160, "[R] Restart System", {
+                        fontSize: "18px", fontFamily: "Courier New", fontWeight: "bold", color: "#00ff88"
+                    }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+
+                    this.add.text(config.width/2, config.height/2 + 200, "[E] EXIT To System Menu", {
+                        fontSize: "18px", fontFamily: "Courier New", fontWeight: "bold", color: "#ff3b30"
+                    }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+
+                    keys.R = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+                    keys.E = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+                }
+            }, null, this);
+
+            this.anims.create({
+                key: "walk", frames: this.anims.generateFrameNumbers("playerWalk", { start: 0, end: 5 }),
+                frameRate: 10, repeat: -1
+            });
+            this.anims.create({
+                key: "run", frames: this.anims.generateFrameNumbers("playerRun", { start: 0, end: 5 }),
+                frameRate: 15, repeat: -1
+            });
+            this.anims.create({ key: "idle", frames: [{ key: "playerWalk", frame: 0 }] });
+            player.anims.play("idle");
+
+            cursors = this.input.keyboard.createCursorKeys();
+            keys = this.input.keyboard.addKeys({
+                W: Phaser.Input.Keyboard.KeyCodes.W,
+                A: Phaser.Input.Keyboard.KeyCodes.A,
+                D: Phaser.Input.Keyboard.KeyCodes.D
+            });
+
+            this.input.keyboard.on('keydown-F', function () {
+                if (!this.scale.isFullscreen) { this.scale.startFullscreen(); } else { this.scale.stopFullscreen(); }
+            }, this);
+
+            this.input.keyboard.on('keydown', function (event) {
+                if (isGameOver || isPaused) return;
+                let currentTime = this.time.now;
+                if (!isDashing && currentTime > dashCooldownTime) {
+                    if (event.keyCode === Phaser.Input.Keyboard.KeyCodes.A || event.keyCode === Phaser.Input.Keyboard.KeyCodes.LEFT) {
+                        if (currentTime - lastLeftTime < doubleTapDelay) startDash(-1, currentTime);
+                        lastLeftTime = currentTime;
+                    }
+                    if (event.keyCode === Phaser.Input.Keyboard.KeyCodes.D || event.keyCode === Phaser.Input.Keyboard.KeyCodes.RIGHT) {
+                        if (currentTime - lastRightTime < doubleTapDelay) startDash(1, currentTime);
+                        lastRightTime = currentTime;
+                    }
+                }
+            }, this);
+
+            this.cameras.main.setBounds(0, 0, 8200, 600);
+            this.cameras.main.startFollow(player, true, 0.1, 0.1, -150, 50);
+
+            scoreText = this.add.text(20, 55, "SCORE: 0 PTS", {
+                fontSize: "20px", fontFamily: "Courier New", fontWeight: "bold", color: "#ff3b30" 
+            }).setScrollFactor(0).setDepth(5);
+
+            timerText = this.add.text(20, 85, "TIME LEFT: 120s", {
+                fontSize: "20px", fontFamily: "Courier New", fontWeight: "bold", color: "#ff3b30"
+            }).setScrollFactor(0).setDepth(5);
+
+            energyText = this.add.text(20, 115, "ENERGY: 0", {
+                fontSize: "20px", fontFamily: "Courier New", fontWeight: "bold", color: "#ffca28"
+            }).setScrollFactor(0).setDepth(5);
+
+            hpGraphics = this.add.graphics().setScrollFactor(0).setDepth(5);
+            drawUI();
+
+            countdownEvent = this.time.addEvent({
+                delay: 1000, callback: updateTimer, callbackScope: this, loop: true
+            });
+        }
+
+        function updateScoreDisplay() {
+            score = baseDistanceScore + bonusScore;
+            scoreText.setText("SCORE: " + score + " PTS");
+        }
+
+        function updateTimer() {
+            if (isGameOver || isPaused) return;
+            timeLeft--;
+            timerText.setText("TIME LEFT: " + timeLeft + "s");
+            if (timeLeft <= 15) {
+                timerText.setColor("#ff3b30");
+                this.tweens.add({ targets: timerText, alpha: 0.3, duration: 100, yoyo: true, repeat: 1 });
+            }
+            if (timeLeft <= 0) {
+                timerText.setText("TIME LEFT: SYSTEM OVERLOAD");
+                triggerGameOver(this);
+            }
+        }
+
+        function startDash(direction, currentTime) {
+            isDashing = true; dashDir = direction;
+            dashEndTime = currentTime + 200; dashCooldownTime = currentTime + 600;
+            nextGhostTime = currentTime;
+            player.body.setAllowGravity(false); player.body.setVelocityY(0);
+            if (walkOnGravelSound) walkOnGravelSound.stop();
+            if (walkOnMetalSound) walkOnMetalSound.stop();
+            if (dashSound) dashSound.play();
+        }
+
+        function startBGM() {
+            let iframe = document.getElementById('yt-iframe');
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'playVideo' }), '*');
+            }
+        }
+
+        function platformEffect(player, platform) {
+            if (player.body.touching.down && platform.isBounce) {
+                player.setVelocityY(-650); jumpCount = 0; resetFlipState();
+            }
+        }
+
+        function resetFlipState() { isDoubleJumping = false; player.setAngle(0); }
+
+        function drawUI() {
+            hpGraphics.clear(); hpGraphics.lineStyle(2, 0xff3b30, 0.8); hpGraphics.strokeRect(20, 20, 160, 24);
+            hpGraphics.fillStyle(0xff2200, 0.9);
+            for (let i = 0; i < lives; i++) { hpGraphics.fillRect(25 + (i * 50), 24, 44, 16); }
+        }
+
+        function triggerGameOver(scene) {
+            isGameOver = true;
+            if (scene.countdownEvent) scene.countdownEvent.destroy();
+            if (gameOverSound) gameOverSound.play();
+
+            let iframe = document.getElementById('yt-iframe');
+            if (iframe && iframe.contentWindow) {
+                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo' }), '*');
+            }
+
+            if (walkOnGravelSound) walkOnGravelSound.stop();
+            if (walkOnMetalSound) walkOnMetalSound.stop();
+
+            scene.physics.pause(); player.setTint(0xff0000); player.anims.stop();
+            
+            // 🛠️ 修正：遊戲結束黑屏，改用 config.width / height 基準尺寸，避免超出
+            scene.add.rectangle(config.width/2, config.height/2, config.width, config.height, 0x000000, 0.7).setScrollFactor(0).setDepth(10);
+            scene.add.text(config.width/2, config.height/2 - 40, "GAME OVER", {
+                fontSize: "64px", fontFamily: "Courier New", fontWeight: "bold", color: "#ff0055",
+                shadow: { stroke: true, fill: true, color: '#007aff', blur: 10, x: 0, y: 0 }
+            }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+            scene.add.text(config.width/2, config.height/2 + 50, "PRESS 'W' OR 'UP' TO RESTART SYSTEM", {
+                fontSize: "18px", fontFamily: "Courier New", color: "#ffffff"
+            }).setOrigin(0.5).setScrollFactor(0).setDepth(11);
+        }
+
+        function update(time) {
+            if (isPaused) return;
+
+            if (isGameOver) {
+                if (!this.isVictory) {
+                    if (Phaser.Input.Keyboard.JustDown(cursors.up) || Phaser.Input.Keyboard.JustDown(keys.W)) {
+                        lives = maxLives; this.scene.restart();
+                    }
+                } 
+                else {
+                    if (keys.R && Phaser.Input.Keyboard.JustDown(keys.R)) {
+                        if (btnSound) btnSound.play(); lives = maxLives; this.scene.restart();
+                    }
+                    else if (keys.E && Phaser.Input.Keyboard.JustDown(keys.E)) { exitToMenu(); }
+                }
+                return;
+            }
+
+            sky.tilePositionX = this.cameras.main.scrollX * 0.3;
+
+            if (this.electricPillars) {
+                let t = this.time.now / 1000;
+                this.electricPillars.forEach(p => {
+                    let cycle = ((t + p.phaseOffset) % 3.2); 
+                    if (cycle < 0.4) {
+                        p.beam.setAlpha(0); p.midGlow.setAlpha(0); p.outerGlow.setAlpha(0); p.isFlashing = false;
+                    } else if (cycle < 2.2) {
+                        let colorShift = Math.sin(cycle * 2.5) * 0.3;
+                        p.beam.setAlpha(0.85 + colorShift * 0.15); p.midGlow.setAlpha(0.42 + colorShift * 0.1); p.outerGlow.setAlpha(0.20 + colorShift * 0.08);
+                        let hue = Math.floor(colorShift > 0 ? 0xffffff : 0xff3300); p.beam.setFillStyle(hue); p.isFlashing = true;
+                    } else if (cycle < 2.7) {
+                        let fadeOut = (cycle - 2.2) / 0.5;
+                        p.beam.setAlpha((1 - fadeOut) * 0.85); p.midGlow.setAlpha((1 - fadeOut) * 0.42); p.outerGlow.setAlpha((1 - fadeOut) * 0.20);
+                        p.isFlashing = (fadeOut < 0.7);
+                    } else {
+                        p.beam.setAlpha(0.02); p.midGlow.setAlpha(0.01); p.outerGlow.setAlpha(0.005); p.beam.setFillStyle(0xff0033); p.isFlashing = false;
+                    }
+                });
+            }
+
+            platforms.children.each((p) => {
+                if (p.isMoving) {
+                    p.moveDir = p.moveDir || 1;
+                    let speed = p.moveSpeed ? p.moveSpeed : 1.3; p.y += p.moveDir * speed; 
+                    if (p.y < p.minY) p.moveDir = 1;
+                    if (p.y > p.maxY) p.moveDir = -1;
+                    p.body.reset(p.x, p.y);
+                }
+            });
+
+            for (let i = fallingGlassPlatforms.length - 1; i >= 0; i--) {
+                let p = fallingGlassPlatforms[i];
+                if (p.active) {
+                    p.fallTimer++; p.y += p.fallSpeed * 0.016;
+                    let alpha = Math.max(0, 1 - p.fallTimer * 0.012); p.setAlpha(alpha);
+                    if (p.y > p.originalY + 500 || alpha <= 0) { p.destroy(); fallingGlassPlatforms.splice(i, 1); }
+                } else { fallingGlassPlatforms.splice(i, 1); }
+            }
+
+            let standing = player.body.blocked.down || player.body.touching.down;
+            if (standing) { jumpCount = 0; if (isDoubleJumping) resetFlipState(); } else { currentPlatformType = null; }
+
+            if (isDashing) {
+                player.setVelocityX(dashDir * 850); player.setFlipX(dashDir === -1); player.facingLeft = (dashDir === -1);
+                if (time > nextGhostTime) {
+                    let tex = (player.anims && player.anims.currentTexture) ? player.anims.currentTexture.key : "playerWalk";
+                    let frm = (player.anims && player.anims.currentFrame) ? player.anims.currentFrame.name : 0;
+                    createRGBGhosts(this, player.x, player.y, tex, frm, player.flipX, player.angle);
+                    nextGhostTime = time + 30;
+                }
+                if (time > dashEndTime) { isDashing = false; player.body.setAllowGravity(true); player.setVelocityX(dashDir * 320); }
+                baseDistanceScore = Math.max(baseDistanceScore, Math.floor(player.x - 100)); updateScoreDisplay();
+                if (player.y > 590) handlePlayerDeath(this);
+                return;
+            }
+
+            if (isDoubleJumping) {
+                player.setAngle(player.angle + (player.facingLeft ? -12 : 12));
+                if (time > nextGhostTime) { createRGBGhosts(this, player.x, player.y, "playerJump", 2, player.flipX, player.angle); nextGhostTime = time + 35; }
+            }
+
+            let moveSpeed = cursors.shift.isDown ? 350 : 250;
+            let isMovingHorizontally = false;
+
+            if (cursors.left.isDown || keys.A.isDown) {
+                player.setVelocityX(-moveSpeed); player.setFlipX(true); player.facingLeft = true;
+                if (standing) player.anims.play(cursors.shift.isDown ? "run" : "walk", true);
+                isMovingHorizontally = true;
+            } else if (cursors.right.isDown || keys.D.isDown) {
+                player.setVelocityX(moveSpeed); player.setFlipX(false); player.facingLeft = false;
+                if (standing) player.anims.play(cursors.shift.isDown ? "run" : "walk", true);
+                isMovingHorizontally = true;
+            } else { if (standing) player.anims.play("idle"); }
+
+            if (standing && isMovingHorizontally && !isDashing) {
+                if (currentPlatformType === 'gravel') {
+                    if (!walkOnGravelSound.isPlaying) walkOnGravelSound.play();
+                    if (walkOnMetalSound.isPlaying) walkOnMetalSound.stop();
+                } else if (currentPlatformType === 'metal') {
+                    if (!walkOnMetalSound.isPlaying) walkOnMetalSound.play();
+                    if (walkOnGravelSound.isPlaying) walkOnGravelSound.stop();
+                } else {
+                    if (walkOnGravelSound.isPlaying) walkOnGravelSound.stop();
+                    if (walkOnMetalSound.isPlaying) walkOnMetalSound.stop();
+                }
+            } else {
+                if (walkOnGravelSound.isPlaying) walkOnGravelSound.stop();
+                if (walkOnMetalSound.isPlaying) walkOnMetalSound.stop();
+            }
+
+            if (!standing && wasStanding && jumpCount === 0) { edgeTimer = time + 150; jumpCount = 1; }
+
+            if ((Phaser.Input.Keyboard.JustDown(cursors.up) || Phaser.Input.Keyboard.JustDown(keys.W)) && time > jumpTimer) {
+                if (standing || time < edgeTimer) { player.setVelocityY(-500); jumpCount = 1; jumpTimer = time + 250; } 
+                else if (jumpCount < maxJumps) { player.setVelocityY(-480); jumpCount++; jumpTimer = time + 250; isDoubleJumping = true; nextGhostTime = time; }
+            }
+
+            if (!standing && !isDoubleJumping) {
+                player.anims.stop(); player.setTexture("playerJump", player.body.velocity.y < 0 ? 2 : 3); player.setFlipX(player.facingLeft || false);
+            }
+
+            wasStanding = standing;
+            baseDistanceScore = Math.max(baseDistanceScore, Math.floor(player.x - 100));
+            updateScoreDisplay();
+
+            if (player.y > 570) handlePlayerDeath(this);
+        }
+
+        function handlePlayerDeath(scene) {
+            lives--; drawUI();
+            if (walkOnGravelSound) walkOnGravelSound.stop();
+            if (walkOnMetalSound) walkOnMetalSound.stop();
+            if (lives > 0 && hurtSound) hurtSound.play();
+            if (lives <= 0) { triggerGameOver(scene); } 
+            else { resetFlipState(); isDashing = false; player.body.setAllowGravity(true); scene.scene.restart(); }
+        }
+
+        function createRGBGhosts(scene, x, y, texture, frame, flipX, angle) {
+            [{ dx: -6, color: 0x00ffff }, { dx: 6, color: 0xff00ff }].forEach(cfg => {
+                let ghost = scene.add.image(x + cfg.dx, y, texture, frame);
+                ghost.setScale(0.20); ghost.setFlipX(flipX); ghost.setAngle(angle); ghost.setTintFill(cfg.color); ghost.setAlpha(0.6); ghost.setBlendMode(Phaser.BlendModes.ADD);
+                scene.tweens.add({ targets: ghost, alpha: 0, scaleX: 0.14, scaleY: 0.14, duration: 280, onComplete: () => ghost.destroy() });
+            });
+        }
+
+        function toggleGamePause() {
+            if (isGameOver) return;
+            if (btnSound) btnSound.play();
+            isPaused = !isPaused;
+            const modal = document.getElementById("pause-modal");
+            const pauseBtn = document.getElementById("pause-btn");
+            if (isPaused) {
+                if (walkOnGravelSound) walkOnGravelSound.stop();
+                if (walkOnMetalSound) walkOnMetalSound.stop();
+                game.scene.scenes[0].physics.pause(); game.scene.scenes[0].anims.pauseAll();
+                modal.style.display = "block"; pauseBtn.innerText = "RESUME";
+            } else {
+                game.scene.scenes[0].physics.resume(); game.scene.scenes[0].anims.resumeAll();
+                modal.style.display = "none"; pauseBtn.innerText = "PAUSE";
+            }
+        }
+
+        function exitToMenu() {
+            if (btnSound) btnSound.play();
+            setTimeout(() => { window.location.href = 'index.html'; }, 300);
+        }
+
+        function updateBGMVolume(volume) {
+            let iframe = document.getElementById('yt-iframe');
+            if (iframe && iframe.contentWindow)
+                iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: "setVolume", args: [volume] }), '*');
+        }
+
+        function updateSFXVolume(volume) {
+            if (game && game.scene && game.scene.scenes[0])
+                game.scene.scenes[0].sound.volume = volume / 100;
+        }
+    </script>
+</body>
+
+</html>
